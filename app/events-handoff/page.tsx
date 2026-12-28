@@ -91,11 +91,13 @@ export default function EventsHandoffPage() {
         <p className={`mt-3 text-sm ${failed ? "text-rose-600" : "text-slate-600"}`}>
           {message}
         </p>
-          <a
+        {failed && (
+          <Link
             href="/"
             className="mt-5 inline-block rounded-lg bg-[#112f49] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0c2237]"
           >
             Back to events
+          </Link>
         )}
       </div>
     </main>
