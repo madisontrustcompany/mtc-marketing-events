@@ -1,0 +1,27 @@
+@import "tailwindcss";
+@source "../**/*.{ts,tsx}";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  --mtc-blue: #16c1f3;
+  --mtc-lightblue: #e1f8ff;
+  --mtc-navy: #112f49;
+  --mtc-orange: #f26c4f;
+  --mtc-darkorange: #e6563c;
+  --mtc-yellow: #ffba00;
+  --mtc-darkyellow: #e6a700;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Open Sans", system-ui, -apple-system, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+  overflow-x: hidden;
+}
