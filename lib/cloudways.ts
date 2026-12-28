@@ -21,10 +21,11 @@ interface ApiEnvelope<T> {
   error?: string;
 }
 
-async function call<T>(
+/** A single request attempt (no retry). */
+async function callOnce<T>(
   path: string,
-  body: object = {},
-  method: "GET" | "POST" = "POST",
+  body: object,
+  method: "GET" | "POST",
 ): Promise<T> {
   const url = `${env.cloudwaysApiBase}/${path.replace(/^\/+/, "")}`;
   const res = await fetch(url, {
@@ -45,9 +46,40 @@ async function call<T>(
   }
 
   if (!res.ok || !envelope.ok) {
-    throw new Error(envelope.error || `Cloudways API error (${res.status})`);
+    const err = new Error(envelope.error || `Cloudways API error (${res.status})`);
+    // Tag the HTTP status so the caller can decide whether a retry makes sense.
+    (err as Error & { status?: number }).status = res.status;
+    throw err;
   }
   return envelope.data as T;
+}
+
+/**
+ * Make a Cloudways API call with ONE retry on transient failures
+ * (network error, or 5xx). 4xx responses (e.g. 401 Unauthorized, 400
+ * validation) are not retried — they won't succeed on a second try.
+ *
+ * Cloudways can briefly return a 5xx / drop a connection; a single retry
+ * with a short backoff lets that self-heal instead of surfacing as an error.
+ * Writes are safe to retry: registrations have a unique (event_id, email)
+ * constraint, so a duplicate insert is rejected rather than double-booked.
+ */
+async function call<T>(
+  path: string,
+  body: object = {},
+  method: "GET" | "POST" = "POST",
+): Promise<T> {
+  try {
+    return await callOnce<T>(path, body, method);
+  } catch (err) {
+    const status = (err as Error & { status?: number }).status;
+    const isTransient = status === undefined || status >= 500;
+    if (!isTransient) throw err;
+
+    // Short backoff, then one more attempt.
+    await new Promise((r) => setTimeout(r, 300));
+    return callOnce<T>(path, body, method);
+  }
 }
 
 // ---------------------------------------------------------------------------
