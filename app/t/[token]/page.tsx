@@ -64,9 +64,9 @@ export default async function TicketPage({
             </div>
 
             {/* QR code (inline SVG) */}
-            <div className="mx-auto mb-4 flex w-full max-w-[280px] items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
+            <div className="mx-auto mb-4 w-full max-w-[280px] rounded-xl border border-slate-200 bg-white p-4">
               <div
-                className="h-auto w-full"
+                className="aspect-square w-full"
                 aria-label="Ticket QR code"
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />

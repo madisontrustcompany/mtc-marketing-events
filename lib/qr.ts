@@ -2,16 +2,32 @@ import "server-only";
 import QRCode from "qrcode";
 
 /**
+ * Make a qrcode-generated SVG responsive: drop the fixed width/height
+ * attributes (which cause clipping/distortion when the SVG is forced to
+ * width:100% inside a flex box) and scale purely via the viewBox.
+ */
+function makeResponsiveSvg(svg: string): string {
+  return svg
+    .replace(/\swidth="[^"]*"/, "")
+    .replace(/\sheight="[^"]*"/, "")
+    .replace(
+      "<svg ",
+      '<svg preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block" ',
+    );
+}
+
+/**
  * Render a QR code to raw SVG markup (for serving as image/svg+xml).
  */
 export async function renderQrSvg(text: string): Promise<string> {
-  return QRCode.toString(text, {
+  const svg = await QRCode.toString(text, {
     type: "svg",
     errorCorrectionLevel: "M",
     margin: 2,
     width: 400,
     color: { dark: "#112f49", light: "#ffffff" },
   });
+  return makeResponsiveSvg(svg);
 }
 
 /**
