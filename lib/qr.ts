@@ -31,6 +31,23 @@ export async function renderQrSvg(text: string): Promise<string> {
 }
 
 /**
+ * Render a QR code to a PNG buffer (for serving as image/png).
+ *
+ * Used for the ticket email: many email clients (Outlook, Gmail web) will NOT
+ * render inline SVG, so the ActiveCampaign ticket email should embed the QR as
+ * a PNG image URL (see /api/qr/[token]?format=png).
+ */
+export async function renderQrPng(text: string): Promise<Buffer> {
+  return QRCode.toBuffer(text, {
+    type: "png",
+    errorCorrectionLevel: "M",
+    margin: 2,
+    width: 600,
+    color: { dark: "#112f49", light: "#ffffff" },
+  });
+}
+
+/**
  * Render a QR code to an SVG string and return a data URI.
  * Used to produce the QR image included in the ActiveCampaign ticket email.
  */

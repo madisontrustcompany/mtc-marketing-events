@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
 
           if (ev) {
             const ticketUrl = buildTicketUrl(registration.ticket_token);
-            const qrImageUrl = `${env.publicSiteUrl}/api/qr/${registration.ticket_token}`;
+            const qrImageUrl = `${env.publicSiteUrl}/api/qr/${registration.ticket_token}?format=png`;
             try {
               await syncEventRegistrant({
                 contact: {

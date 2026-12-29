@@ -206,6 +206,7 @@ export async function POST(req: NextRequest) {
           fieldValues: await acEventFieldValues({
             event,
             ticketUrl: buildTicketUrl(finalToken),
+            qrImageUrl: `${siteUrl}/api/qr/${finalToken}?format=png`,
           }),
           triggerTag: `event-${event.slug}`,
         });
