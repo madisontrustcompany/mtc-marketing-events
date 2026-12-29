@@ -108,11 +108,47 @@ export async function syncEventRegistrant(input: ACSyncInput): Promise<string> {
   }
 
   if (input.triggerTag) {
-    await acFetch("api/3/tags", {
-      method: "POST",
-      body: { tag: { tag: input.triggerTag, tagType: "contact", contact: contactId } },
-    });
+    await applyTagToContact(contactId, input.triggerTag);
   }
 
   return contactId;
+}
+
+/**
+ * Apply a tag (by name) to a contact.
+ *
+ * AC requires two steps:
+ *   1. Find the tag by name (GET /api/3/tags?search=NAME); if it doesn't exist,
+ *      create it (POST /api/3/tags { tag: { tag, tagType: "contact" } }).
+ *   2. Associate it with the contact via POST /api/3/contactTags using the
+ *      NUMERIC TAG ID:  { contactTag: { contact, tag } }.
+ *
+ * (Posting just { tag: { tag, contact } } to /api/3/tags does NOT attach the
+ * tag to the contact — that was why the tag showed 0 contacts.)
+ */
+export async function applyTagToContact(contactId: string, tagName: string): Promise<void> {
+  // 1a) Look up an existing tag with this exact name.
+  const list = await acFetch<{ tags?: Array<{ id: string; tag: string }> }>(
+    `api/3/tags?search=${encodeURIComponent(tagName)}`,
+    { method: "GET" },
+  );
+  let tagId = (list.tags ?? []).find(
+    (t) => t.tag?.toLowerCase() === tagName.toLowerCase(),
+  )?.id;
+
+  // 1b) Create it if it doesn't exist yet.
+  if (!tagId) {
+    const created = await acFetch<{ tag?: { id: string } }>("api/3/tags", {
+      method: "POST",
+      body: { tag: { tag: tagName, tagType: "contact" } },
+    });
+    tagId = created.tag?.id;
+  }
+  if (!tagId) throw new Error(`ActiveCampaign could not find/create tag "${tagName}"`);
+
+  // 2) Attach the tag to the contact using the numeric tag id.
+  await acFetch("api/3/contactTags", {
+    method: "POST",
+    body: { contactTag: { contact: contactId, tag: tagId } },
+  });
 }
