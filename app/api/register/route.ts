@@ -261,28 +261,34 @@ export async function POST(req: NextRequest) {
   // 5) Paid event -> create a Stripe Checkout Session.
   try {
     const stripe = getStripe();
-    const session = await stripe.checkout.sessions.create({
-      mode: "payment",
-      customer_email: email,
-      line_items: [
-        {
-          price_data: {
-            currency: event.currency || "usd",
-            product_data: { name: event.title },
-            unit_amount: event.price_cents,
+    const session = await stripe.checkout.sessions.create(
+      {
+        mode: "payment",
+        customer_email: email,
+        line_items: [
+          {
+            price_data: {
+              currency: event.currency || "usd",
+              product_data: { name: event.title },
+              unit_amount: event.price_cents,
+            },
+            quantity: 1,
           },
-          quantity: 1,
+        ],
+        metadata: {
+          registration_id: String(registration.id),
+          event_id: String(event.id),
+          event_slug: event.slug,
+          ticket_token: finalToken,
         },
-      ],
-      metadata: {
-        registration_id: String(registration.id),
-        event_id: String(event.id),
-        event_slug: event.slug,
-        ticket_token: finalToken,
+        success_url: `${siteUrl}/t/${finalToken}?paid=1`,
+        cancel_url: `${siteUrl}/events/${event.slug}?canceled=1`,
       },
-      success_url: `${siteUrl}/t/${finalToken}?paid=1`,
-      cancel_url: `${siteUrl}/events/${event.slug}?canceled=1`,
-    });
+      // Idempotency: a double-submitted form (or a retried request) for the
+      // same registration shouldn't create two Checkout Sessions. Stripe
+      // returns the first session for any repeat with the same key.
+      { idempotencyKey: `reg-${registration.id}` },
+    );
 
     // Persist the Stripe session id on the registration.
     await updateStripeSession(registration.id, session.id);

@@ -89,3 +89,42 @@ export function hasBarney(): boolean {
   return Boolean(env.barneyWebhookUrl && env.barneyIngestKey);
 }
 
+/**
+ * Live-mode vs. test-mode for the configured Stripe key.
+ *
+ * Stripe's published key prefixes are `sk_test_` (test mode) and `sk_live_`
+ * (live mode). We never log or return the key itself — only this label, which
+ * is what the /api/health guard reports.
+ *
+ * Returns null when the key is unset or unrecognized, so a typo can't
+ * masquerade as "test mode" and quietly pass the live-mode guard.
+ */
+export function stripeKeyMode(): "test" | "live" | null {
+  const key = process.env.STRIPE_SECRET_KEY ?? "";
+  if (key.startsWith("sk_live_") || key.startsWith("rk_live_")) return "live";
+  if (key.startsWith("sk_test_") || key.startsWith("rk_test_")) return "test";
+  return null;
+}
+
+/**
+ * Optional publishing/edge override: when `STRIPE_MODE` is set ("test" or
+ * "live") it must agree with the secret key's own prefix. This catches the
+ * common go-live mistake of swapping the key but forgetting the webhook
+ * secret (or vice-versa) — and refuses to boot into a half-switched state.
+ *
+ * Returns a problem description, or null when consistent.
+ */
+export function stripeModeMismatch(): string | null {
+  const declared = optional("STRIPE_MODE").trim().toLowerCase();
+  if (!declared) return null;
+  if (declared !== "test" && declared !== "live") {
+    return `STRIPE_MODE must be "test" or "live" (got "${declared}")`;
+  }
+  const actual = stripeKeyMode();
+  if (actual === null) return "STRIPE_SECRET_KEY is missing or not a recognized sk_/rk_ key";
+  if (actual !== declared) {
+    return `STRIPE_MODE=${declared} but STRIPE_SECRET_KEY is a ${actual} key`;
+  }
+  return null;
+}
+

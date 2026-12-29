@@ -14,10 +14,13 @@ export const dynamic = "force-dynamic";
 
 export default async function EventDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ canceled?: string }>;
 }) {
   const { slug } = await params;
+  const { canceled } = await searchParams;
   const event = await getPublicEvent(slug);
   if (!event) notFound();
 
@@ -187,6 +190,11 @@ export default async function EventDetailPage({
               ) : (
                 <>
                   <h2 className="mb-4 text-lg font-bold text-[#112f49]">Register</h2>
+                  {canceled === "1" && (
+                    <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                      Payment canceled — no charge was made. You can register again below.
+                    </div>
+                  )}
                   <RegistrationForm eventSlug={event.slug} />
                 </>
               )}

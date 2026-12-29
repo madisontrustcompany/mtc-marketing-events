@@ -46,8 +46,10 @@ See `.env.example`. Summary:
 | `NEXT_PUBLIC_SITE_URL` | Public site URL (QR links, Stripe redirects) |
 | `CLOUDWAYS_API_BASE` | Base URL of the PHP API (folder with `events.php`) |
 | `CLOUDWAYS_API_KEY` | Shared secret sent as `X-Ingest-Key` |
-| `STRIPE_SECRET_KEY` | Stripe secret key |
-| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
+| `STRIPE_SECRET_KEY` | Stripe secret key (`sk_test_…` or `sk_live_…`) |
+| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret for the *matching-mode* endpoint |
+| `STRIPE_MODE` | Optional `test` \| `live` — asserted against the key prefix (guards against a half-switched deploy) |
+| `AC_TRIGGER_TAG` | ActiveCampaign tag that triggers the ticket automation (default `event-ticket`) |
 | `TICKET_HMAC_SECRET` | Long random string; signs QR tokens (rotating invalidates QRs) |
 | `ADMIN_PASSWORD` | Password for `/admin` |
 | `ADMIN_SESSION_SECRET` | Signs admin + check-in cookies |
@@ -73,6 +75,8 @@ See `.env.example`. Summary:
 - `/api/register` — create registration (returns Stripe Checkout URL for paid events, else redirects to ticket)
 - `/api/qr/[token]` — SVG QR image (used in the AC email)
 - `/api/stripe/webhook` — Stripe → mark paid / failed + AC sync
+- `/api/health` — go-live guard: reports Stripe mode (from key prefix), key /
+  webhook presence, and any `STRIPE_MODE` mismatch. No secrets exposed.
 
 ### Check-in (PIN-gated per event)
 - `/checkin/[slug]` — camera QR scanner + manual search check-in, offline queue
@@ -95,9 +99,39 @@ In the Stripe Dashboard → Developers → Webhooks, add:
 
 Events to send:
 - `checkout.session.completed`
+- `payment_intent.succeeded` (delayed payment methods — ACH, etc. — arrive as
+  `unpaid` on `checkout.session.completed` and finalize on this event)
 - `checkout.session.expired`
 
 Set the signing secret as `STRIPE_WEBHOOK_SECRET`.
+
+**Test vs. live:** the signing secret is per-endpoint *and per-mode*. A test
+account's `whsec_…` will not validate live events (and vice-versa). When you
+switch the key, register the matching webhook endpoint in the same mode and
+paste that endpoint's secret too.
+
+## Stripe mode switch (test → live)
+
+1. Register the production webhook endpoint in the Stripe account/mode you're
+   switching to, and copy its signing secret.
+2. Change all three together in the deploy env:
+   - `STRIPE_SECRET_KEY` → `sk_live_…` (or `sk_test_…`)
+   - `STRIPE_WEBHOOK_SECRET` → the matching endpoint's `whsec_…`
+   - `STRIPE_MODE` → `live` (or `test`)
+3. Check `GET /api/health`: it returns `status: "ok"` when the key and
+   `STRIPE_MODE` agree and the webhook secret is present, else
+   `status: "misconfigured"` with a `problems[]` list. If `STRIPE_MODE` is
+   set and disagrees with the key prefix, the health check flags it — so a
+   half-switched deploy is visible immediately instead of silently stranding
+   paid-but-unconfirmed registrations.
+
+### Test mode
+
+- Use a test-account secret key (`sk_test_…`) and that account's webhook
+  secret. Stripe test cards: `4242 4242 4242 4242`, any future expiry, any CVC.
+- For local webhook delivery: `stripe listen --forward-to localhost:3000/api/stripe/webhook`
+  prints a `whsec_…` for your local endpoint — use that as
+  `STRIPE_WEBHOOK_SECRET` locally, and run `stripe trigger checkout.session.completed`.
 
 ## ActiveCampaign
 
