@@ -107,6 +107,39 @@ export async function POST(req: NextRequest) {
     return withCors(NextResponse.json({ ok: false, error: "Event not found" }, { status: 404 }), req);
   }
 
+  // Only hosted events are registrable.
+  if (event.event_type === "attending") {
+    return withCors(
+      NextResponse.json(
+        { ok: false, error: "Registration is not available for this event." },
+        { status: 400 },
+      ),
+      req,
+    );
+  }
+
+  // Registration can be manually disabled.
+  if (event.registration_enabled === 0) {
+    return withCors(
+      NextResponse.json(
+        { ok: false, error: "Registration is currently closed for this event." },
+        { status: 403 },
+      ),
+      req,
+    );
+  }
+
+  // Registration deadline is a hard stop.
+  if (event.registration_deadline && new Date(event.registration_deadline).getTime() < Date.now()) {
+    return withCors(
+      NextResponse.json(
+        { ok: false, error: "Registration for this event has closed." },
+        { status: 403 },
+      ),
+      req,
+    );
+  }
+
   // Capacity check.
   if (event.is_sold_out) {
     return withCors(

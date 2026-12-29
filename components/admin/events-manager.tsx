@@ -11,9 +11,16 @@ interface Props {
 
 const EMPTY_FORM = {
   slug: "",
+  event_type: "hosted" as EventRecord["event_type"],
   title: "",
   subtitle: "",
   description: "",
+  event_website: "",
+  city: "",
+  state: "",
+  tags: "",
+  is_featured: false,
+  event_confirmed: true,
   location_name: "",
   location_address: "",
   starts_at: "",
@@ -24,6 +31,16 @@ const EMPTY_FORM = {
   capacity: "",
   status: "draft" as EventRecord["status"],
   checkin_pin: "",
+  networking_event_enabled: false,
+  networking_event_name: "",
+  networking_event_description: "",
+  networking_event_date: "",
+  networking_event_start_time: "",
+  networking_event_end_time: "",
+  networking_event_timezone: "",
+  networking_event_venue_address: "",
+  registration_enabled: true,
+  registration_deadline: "",
 };
 
 type FormState = typeof EMPTY_FORM;
@@ -39,12 +56,27 @@ function toDatetimeLocal(iso: string | null): string {
   )}:${pad(d.getUTCMinutes())}`;
 }
 
+function toIsoUtc(local: string): string | null {
+  if (!local) return null;
+  // datetime-local -> "YYYY-MM-DDTHH:MM"; we treat it as UTC.
+  const [d, t] = local.split("T");
+  if (!d || !t) return null;
+  return `${d}T${t.length === 5 ? `${t}:00` : t}Z`;
+}
+
 function fromEvent(ev: EventRecord): FormState {
   return {
     slug: ev.slug,
+    event_type: ev.event_type,
     title: ev.title,
     subtitle: ev.subtitle ?? "",
     description: ev.description ?? "",
+    event_website: ev.event_website ?? "",
+    city: ev.city ?? "",
+    state: ev.state ?? "",
+    tags: (ev.tags ?? []).join(", "),
+    is_featured: ev.is_featured === 1,
+    event_confirmed: ev.event_confirmed === 1,
     location_name: ev.location_name ?? "",
     location_address: ev.location_address ?? "",
     starts_at: toDatetimeLocal(ev.starts_at),
@@ -55,16 +87,37 @@ function fromEvent(ev: EventRecord): FormState {
     capacity: ev.capacity != null ? String(ev.capacity) : "",
     status: ev.status,
     checkin_pin: ev.checkin_pin ?? "",
+    networking_event_enabled: ev.networking_event_enabled === 1,
+    networking_event_name: ev.networking_event_name ?? "",
+    networking_event_description: ev.networking_event_description ?? "",
+    networking_event_date: ev.networking_event_date ?? "",
+    networking_event_start_time: ev.networking_event_start_time ?? "",
+    networking_event_end_time: ev.networking_event_end_time ?? "",
+    networking_event_timezone: ev.networking_event_timezone ?? "",
+    networking_event_venue_address: ev.networking_event_venue_address ?? "",
+    registration_enabled: ev.registration_enabled === 1,
+    registration_deadline: toDatetimeLocal(ev.registration_deadline),
   };
 }
 
 function toPayload(form: FormState) {
   const [datePart, timePart] = form.starts_at.split("T");
+  const tags = form.tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
   return {
     slug: form.slug.trim(),
+    event_type: form.event_type,
     title: form.title.trim(),
     subtitle: form.subtitle.trim() || null,
     description: form.description.trim() || null,
+    event_website: form.event_website.trim() || null,
+    city: form.city.trim() || null,
+    state: form.state.trim() || null,
+    tags: tags.length ? tags : null,
+    is_featured: form.is_featured ? 1 : 0,
+    event_confirmed: form.event_confirmed ? 1 : 0,
     location_name: form.location_name.trim() || null,
     location_address: form.location_address.trim() || null,
     // Interpret datetime-local as UTC (server stores UTC).
@@ -77,6 +130,16 @@ function toPayload(form: FormState) {
     capacity: form.capacity ? Number(form.capacity) : null,
     status: form.status,
     checkin_pin: form.checkin_pin.trim() || null,
+    networking_event_enabled: form.networking_event_enabled ? 1 : 0,
+    networking_event_name: form.networking_event_name.trim() || null,
+    networking_event_description: form.networking_event_description.trim() || null,
+    networking_event_date: form.networking_event_date.trim() || null,
+    networking_event_start_time: form.networking_event_start_time.trim() || null,
+    networking_event_end_time: form.networking_event_end_time.trim() || null,
+    networking_event_timezone: form.networking_event_timezone.trim() || null,
+    networking_event_venue_address: form.networking_event_venue_address.trim() || null,
+    registration_enabled: form.registration_enabled ? 1 : 0,
+    registration_deadline: toIsoUtc(form.registration_deadline),
   };
 }
 
@@ -163,6 +226,16 @@ export function EventsManager({ initialEvents }: Props) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Event type *">
+            <select
+              className={input}
+              value={form.event_type}
+              onChange={(e) => setForm({ ...form, event_type: e.target.value as FormState["event_type"] })}
+            >
+              <option value="hosted">Hosted — MTC networking event (registrable)</option>
+              <option value="attending">Attending — conference we&apos;ll be at (informational)</option>
+            </select>
+          </Field>
           <Field label="Title *">
             <input className={input} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           </Field>
@@ -197,24 +270,104 @@ export function EventsManager({ initialEvents }: Props) {
               <option value="cancelled">Cancelled</option>
             </select>
           </Field>
-          <Field label="Capacity (blank = unlimited)">
-            <input type="number" min={0} className={input} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
+
+          {/* Conference / attending details */}
+          <Field label="Event website (conference)">
+            <input className={input} value={form.event_website} onChange={(e) => setForm({ ...form, event_website: e.target.value })} />
+          </Field>
+          <Field label="City">
+            <input className={input} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+          </Field>
+          <Field label="State">
+            <input className={input} value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
+          </Field>
+          <Field label="Tags (comma-separated)">
+            <input className={input} value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="Real Estate, Networking" />
+          </Field>
+          <Field label="Flags">
+            <div className="flex flex-wrap gap-4 pt-1">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={form.is_featured} onChange={(e) => setForm({ ...form, is_featured: e.target.checked })} />
+                Featured
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={form.event_confirmed} onChange={(e) => setForm({ ...form, event_confirmed: e.target.checked })} />
+                Confirmed
+              </label>
+            </div>
           </Field>
           <Field label="Check-in PIN (shared team PIN)">
             <input className={input} value={form.checkin_pin} onChange={(e) => setForm({ ...form, checkin_pin: e.target.value })} />
           </Field>
-          <Field label="Paid event?">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.is_paid} onChange={(e) => setForm({ ...form, is_paid: e.target.checked })} />
-              This event requires payment
-            </label>
-          </Field>
-          {form.is_paid && (
-            <Field label="Price (USD)">
-              <input type="number" min={0} step="0.01" className={input} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-            </Field>
-          )}
         </div>
+
+        {form.event_type === "hosted" && (
+          <>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <Field label="Capacity (blank = unlimited)">
+                <input type="number" min={0} className={input} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
+              </Field>
+              <Field label="Paid event?">
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={form.is_paid} onChange={(e) => setForm({ ...form, is_paid: e.target.checked })} />
+                  This event requires payment
+                </label>
+              </Field>
+              {form.is_paid && (
+                <Field label="Price (USD)">
+                  <input type="number" min={0} step="0.01" className={input} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                </Field>
+              )}
+              <Field label="Registration">
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={form.registration_enabled} onChange={(e) => setForm({ ...form, registration_enabled: e.target.checked })} />
+                  Registration enabled
+                </label>
+              </Field>
+              <Field label="Registration deadline (UTC)">
+                <input type="datetime-local" className={input} value={form.registration_deadline} onChange={(e) => setForm({ ...form, registration_deadline: e.target.value })} />
+              </Field>
+              <Field label="Networking event details">
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={form.networking_event_enabled} onChange={(e) => setForm({ ...form, networking_event_enabled: e.target.checked })} />
+                  Show networking-event details
+                </label>
+              </Field>
+            </div>
+
+            {form.networking_event_enabled && (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Field label="Networking event name">
+                  <input className={input} value={form.networking_event_name} onChange={(e) => setForm({ ...form, networking_event_name: e.target.value })} />
+                </Field>
+                <Field label="Networking event description" wide>
+                  <textarea className={input} rows={2} value={form.networking_event_description} onChange={(e) => setForm({ ...form, networking_event_description: e.target.value })} />
+                </Field>
+                <Field label="Networking event date">
+                  <input type="date" className={input} value={form.networking_event_date} onChange={(e) => setForm({ ...form, networking_event_date: e.target.value })} />
+                </Field>
+                <Field label="Networking event start time">
+                  <input type="time" className={input} value={form.networking_event_start_time} onChange={(e) => setForm({ ...form, networking_event_start_time: e.target.value })} />
+                </Field>
+                <Field label="Networking event end time">
+                  <input type="time" className={input} value={form.networking_event_end_time} onChange={(e) => setForm({ ...form, networking_event_end_time: e.target.value })} />
+                </Field>
+                <Field label="Networking event timezone">
+                  <input className={input} value={form.networking_event_timezone} onChange={(e) => setForm({ ...form, networking_event_timezone: e.target.value })} />
+                </Field>
+                <Field label="Networking event venue address" wide>
+                  <input className={input} value={form.networking_event_venue_address} onChange={(e) => setForm({ ...form, networking_event_venue_address: e.target.value })} />
+                </Field>
+              </div>
+            )}
+          </>
+        )}
+
+        {form.event_type === "attending" && (
+          <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            Attending events are informational only — no registration, tickets, or check-in. They appear on the public events list.
+          </p>
+        )}
 
         {error && <p className="mt-4 text-sm text-rose-600">{error}</p>}
 
@@ -267,6 +420,15 @@ export function EventsManager({ initialEvents }: Props) {
                   }`}
                 >
                   {ev.status}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    ev.event_type === "attending"
+                      ? "bg-indigo-100 text-indigo-800"
+                      : "bg-[#e1f8ff] text-[#112f49]"
+                  }`}
+                >
+                  {ev.event_type === "attending" ? "Attending" : "Hosted"}
                 </span>
                 {ev.is_paid ? (
                   <span className="rounded-full bg-[#e1f8ff] px-2 py-0.5 text-xs font-semibold text-[#112f49]">

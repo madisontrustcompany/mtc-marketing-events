@@ -6,9 +6,26 @@
 CREATE TABLE IF NOT EXISTS `events` (
   `id`               INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `slug`             VARCHAR(190) NOT NULL,
+  `event_type`       ENUM('hosted','attending') NOT NULL DEFAULT 'hosted',
   `title`            VARCHAR(255) NOT NULL,
   `subtitle`         VARCHAR(255) DEFAULT NULL,
   `description`      TEXT DEFAULT NULL,
+  `event_website`    VARCHAR(500) DEFAULT NULL,
+  `city`             VARCHAR(100) DEFAULT NULL,
+  `state`            VARCHAR(50)  DEFAULT NULL,
+  `tags`             TEXT DEFAULT NULL,               -- JSON array of categories
+  `is_featured`      TINYINT(1) NOT NULL DEFAULT 0,
+  `event_confirmed`  TINYINT(1) NOT NULL DEFAULT 1,
+  `networking_event_enabled`       TINYINT(1) NOT NULL DEFAULT 0,
+  `networking_event_name`          VARCHAR(255) DEFAULT NULL,
+  `networking_event_description`   LONGTEXT DEFAULT NULL,
+  `networking_event_date`          DATE DEFAULT NULL,
+  `networking_event_start_time`    TIME DEFAULT NULL,
+  `networking_event_end_time`      TIME DEFAULT NULL,
+  `networking_event_timezone`      VARCHAR(64) DEFAULT NULL,
+  `networking_event_venue_address` VARCHAR(500) DEFAULT NULL,
+  `registration_enabled`   TINYINT(1) NOT NULL DEFAULT 1,
+  `registration_deadline`  DATETIME DEFAULT NULL,     -- stored in UTC
   `location_name`    VARCHAR(255) DEFAULT NULL,
   `location_address` VARCHAR(500) DEFAULT NULL,
   `starts_at`        DATETIME NOT NULL,               -- stored in UTC
@@ -25,7 +42,8 @@ CREATE TABLE IF NOT EXISTS `events` (
   `updated_at`       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `events_slug_unique` (`slug`),
-  KEY `events_status_starts_idx` (`status`, `starts_at`)
+  KEY `events_status_starts_idx` (`status`, `starts_at`),
+  KEY `events_type_status_starts_idx` (`event_type`, `status`, `starts_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `registrations` (

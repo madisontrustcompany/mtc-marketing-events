@@ -46,6 +46,7 @@ export default async function HomePage() {
           {events.map((ev) => {
             const past = isEventPast(ev.starts_at);
             const soldOut = ev.is_sold_out;
+            const isAttending = ev.event_type === "attending";
             return (
               <article
                 key={ev.id}
@@ -54,7 +55,11 @@ export default async function HomePage() {
                 <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <div className="mb-1 flex flex-wrap items-center gap-2">
-                      {ev.is_paid ? (
+                      {isAttending ? (
+                        <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
+                          We&apos;ll be there
+                        </span>
+                      ) : ev.is_paid ? (
                         <span className="rounded-full bg-[#e1f8ff] px-2.5 py-0.5 text-xs font-semibold text-[#112f49]">
                           {formatMoney(ev.price_cents, ev.currency)}
                         </span>
@@ -68,7 +73,7 @@ export default async function HomePage() {
                           Past
                         </span>
                       )}
-                      {soldOut && !past && (
+                      {soldOut && !past && !isAttending && (
                         <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
                           Sold out
                         </span>
@@ -86,7 +91,7 @@ export default async function HomePage() {
                       href={`/events/${ev.slug}`}
                       className="inline-flex items-center justify-center rounded-lg bg-[#16c1f3] px-5 py-2.5 font-semibold text-[#112f49] transition hover:bg-[#0fb0e0]"
                     >
-                      View &amp; register
+                      {isAttending ? "View details" : "View & register"}
                     </Link>
                   </div>
                 </div>

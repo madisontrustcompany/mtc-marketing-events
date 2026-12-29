@@ -23,6 +23,9 @@ export default async function EventDetailPage({
 
   const past = isEventPast(event.starts_at);
   const soldOut = event.is_sold_out;
+  const isAttending = event.event_type === "attending";
+  // Registration is only possible for hosted events that are currently open.
+  const canRegister = !isAttending && event.registration_open !== false;
 
   return (
     <>
@@ -35,7 +38,11 @@ export default async function EventDetailPage({
         <div className="mt-4 grid gap-8 lg:grid-cols-5">
           <div className="lg:col-span-3">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              {event.is_paid ? (
+              {isAttending ? (
+                <span className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-800">
+                  We&apos;ll be there
+                </span>
+              ) : event.is_paid ? (
                 <span className="rounded-full bg-[#e1f8ff] px-3 py-1 text-sm font-semibold text-[#112f49]">
                   {formatMoney(event.price_cents, event.currency)}
                 </span>
@@ -83,7 +90,52 @@ export default async function EventDetailPage({
                   </dd>
                 </div>
               )}
+              {(event.city || event.state) && (
+                <div className="flex gap-2">
+                  <dt className="w-24 shrink-0 font-semibold text-slate-700">Location</dt>
+                  <dd className="text-slate-700">
+                    {[event.city, event.state].filter(Boolean).join(", ")}
+                  </dd>
+                </div>
+              )}
+              {event.event_website && (
+                <div className="flex gap-2">
+                  <dt className="w-24 shrink-0 font-semibold text-slate-700">Website</dt>
+                  <dd className="text-slate-700">
+                    <a
+                      href={event.event_website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-[#16c1f3] hover:underline"
+                    >
+                      Visit event website ↗
+                    </a>
+                  </dd>
+                </div>
+              )}
             </dl>
+
+            {event.networking_event_enabled === 1 && event.networking_event_name && (
+              <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
+                <h2 className="text-lg font-bold text-[#112f49]">{event.networking_event_name}</h2>
+                {event.networking_event_description && (
+                  <p className="mt-2 whitespace-pre-line text-sm text-slate-700">
+                    {event.networking_event_description}
+                  </p>
+                )}
+                <div className="mt-3 space-y-1 text-sm text-slate-600">
+                  {event.networking_event_date && (
+                    <p>
+                      {event.networking_event_date}
+                      {event.networking_event_start_time ? ` · ${event.networking_event_start_time}` : ""}
+                      {event.networking_event_end_time ? `–${event.networking_event_end_time}` : ""}
+                      {event.networking_event_timezone ? ` (${event.networking_event_timezone})` : ""}
+                    </p>
+                  )}
+                  {event.networking_event_venue_address && <p>{event.networking_event_venue_address}</p>}
+                </div>
+              </div>
+            )}
 
             {event.description && (
               <div className="mt-6 whitespace-pre-line text-slate-700">{event.description}</div>
@@ -92,9 +144,34 @@ export default async function EventDetailPage({
 
           <div className="lg:col-span-2">
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              {past ? (
+              {isAttending ? (
+                <>
+                  <p className="text-sm text-slate-600">
+                    We&apos;re attending this event — there&apos;s nothing to register for here. Come
+                    say hello, or{" "}
+                    <Link href="/" className="font-medium text-[#16c1f3] hover:underline">
+                      see our other events
+                    </Link>
+                    .
+                  </p>
+                  {event.event_website && (
+                    <a
+                      href={event.event_website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-4 inline-flex items-center gap-1 rounded-lg bg-[#112f49] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0c2237]"
+                    >
+                      Event website ↗
+                    </a>
+                  )}
+                </>
+              ) : past ? (
                 <p className="text-sm text-slate-600">
                   Registration is closed for this event.
+                </p>
+              ) : !canRegister ? (
+                <p className="text-sm text-slate-600">
+                  Registration is currently closed for this event.
                 </p>
               ) : soldOut ? (
                 <p className="text-sm font-medium text-rose-700">

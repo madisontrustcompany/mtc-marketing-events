@@ -4,7 +4,8 @@
  *
  * Actions (query string `action=`):
  *   list          -> all events (admin)
- *   public_list   -> published, upcoming events + registration counts
+ *   public_list   -> published events of BOTH types (hosted + attending), with
+ *                    registration counts and computed registration_open
  *   get           -> single event by id (admin, includes checkin_pin)
  *   get_public    -> single public event by slug (+ counts)
  *   create        -> create an event
@@ -17,12 +18,35 @@ $action = $_GET['action'] ?? '';
 
 /** Shape an event row for output. */
 function shape_event(array $row, bool $includePin): array {
+    $tags = null;
+    if (isset($row['tags']) && $row['tags'] !== null && $row['tags'] !== '') {
+        $decoded = json_decode($row['tags'], true);
+        $tags = is_array($decoded) ? $decoded : null;
+    }
+
     $out = [
         'id'               => (int) $row['id'],
         'slug'             => $row['slug'],
+        'event_type'       => $row['event_type'] ?? 'hosted',
         'title'            => $row['title'],
         'subtitle'         => $row['subtitle'],
         'description'      => $row['description'],
+        'event_website'    => $row['event_website'] ?? null,
+        'city'             => $row['city'] ?? null,
+        'state'            => $row['state'] ?? null,
+        'tags'             => $tags,
+        'is_featured'      => (int) ($row['is_featured'] ?? 0),
+        'event_confirmed'  => (int) ($row['event_confirmed'] ?? 1),
+        'networking_event_enabled'       => (int) ($row['networking_event_enabled'] ?? 0),
+        'networking_event_name'          => $row['networking_event_name'] ?? null,
+        'networking_event_description'   => $row['networking_event_description'] ?? null,
+        'networking_event_date'          => $row['networking_event_date'] ?? null,
+        'networking_event_start_time'    => $row['networking_event_start_time'] ?? null,
+        'networking_event_end_time'      => $row['networking_event_end_time'] ?? null,
+        'networking_event_timezone'      => $row['networking_event_timezone'] ?? null,
+        'networking_event_venue_address' => $row['networking_event_venue_address'] ?? null,
+        'registration_enabled'  => (int) ($row['registration_enabled'] ?? 1),
+        'registration_deadline' => iso_utc($row['registration_deadline'] ?? null),
         'location_name'    => $row['location_name'],
         'location_address' => $row['location_address'],
         'starts_at'        => iso_utc($row['starts_at']),
@@ -45,13 +69,27 @@ function shape_event(array $row, bool $includePin): array {
         $out['spots_remaining'] = max(0, (int) $row['capacity'] - (int) $row['registered_count']);
         $out['is_sold_out']     = (int) $row['registered_count'] >= (int) $row['capacity'];
     }
+    // Whether registration is currently open: hosted, enabled, published,
+    // deadline not passed. (Capacity/sold-out is reported separately.)
+    $deadline_ok = empty($row['registration_deadline']) || strtotime($row['registration_deadline'] . ' UTC') > time();
+    $out['registration_open'] = (
+        ($row['event_type'] ?? 'hosted') === 'hosted'
+        && (int) ($row['registration_enabled'] ?? 1) === 1
+        && ($row['status'] ?? '') === 'published'
+        && $deadline_ok
+    );
     return $out;
 }
 
 /** Fields an admin may set/update. */
 function event_fields_from_request(array $in): array {
     $fields = [
-        'slug', 'title', 'subtitle', 'description',
+        'slug', 'event_type', 'title', 'subtitle', 'description',
+        'event_website', 'city', 'state', 'tags', 'is_featured', 'event_confirmed',
+        'networking_event_enabled', 'networking_event_name', 'networking_event_description',
+        'networking_event_date', 'networking_event_start_time', 'networking_event_end_time',
+        'networking_event_timezone', 'networking_event_venue_address',
+        'registration_enabled', 'registration_deadline',
         'location_name', 'location_address',
         'timezone', 'is_paid', 'price_cents', 'currency',
         'capacity', 'cover_image_url', 'status', 'checkin_pin',
@@ -60,6 +98,19 @@ function event_fields_from_request(array $in): array {
     foreach ($fields as $f) {
         if (array_key_exists($f, $in)) {
             $data[$f] = $in[$f];
+        }
+    }
+    // tags comes in as an array from JSON — store as JSON text (or null).
+    if (array_key_exists('tags', $data)) {
+        $t = $data['tags'];
+        if (is_array($t)) {
+            $data['tags'] = $t ? json_encode(array_values($t)) : null;
+        } elseif (is_string($t) && $t !== '') {
+            // accept a comma-separated string too
+            $parts = array_values(array_filter(array_map('trim', explode(',', $t))));
+            $data['tags'] = $parts ? json_encode($parts) : null;
+        } else {
+            $data['tags'] = null;
         }
     }
     return $data;
@@ -119,9 +170,15 @@ try {
             if (empty($d['slug']) || empty($d['title']) || empty($in['starts_at'])) {
                 respond_error('slug, title and starts_at are required');
             }
+            if (isset($d['event_type']) && !in_array($d['event_type'], ['hosted', 'attending'], true)) {
+                respond_error('event_type must be hosted or attending');
+            }
             $d['starts_at'] = to_mysql_utc($in['starts_at']);
             if (!empty($in['ends_at'])) $d['ends_at'] = to_mysql_utc($in['ends_at']);
             if (isset($in['ends_at']) && $in['ends_at'] === null) $d['ends_at'] = null;
+            if (array_key_exists('registration_deadline', $in)) {
+                $d['registration_deadline'] = $in['registration_deadline'] ? to_mysql_utc($in['registration_deadline']) : null;
+            }
 
             $cols = array_keys($d);
             $placeholders = array_fill(0, count($cols), '?');
@@ -143,8 +200,14 @@ try {
             $id = (int) ($in['id'] ?? 0);
             if ($id <= 0) respond_error('Missing id');
             $d = event_fields_from_request($in);
+            if (isset($d['event_type']) && !in_array($d['event_type'], ['hosted', 'attending'], true)) {
+                respond_error('event_type must be hosted or attending');
+            }
             if (array_key_exists('starts_at', $in)) $d['starts_at'] = to_mysql_utc($in['starts_at']);
             if (array_key_exists('ends_at', $in)) $d['ends_at'] = $in['ends_at'] ? to_mysql_utc($in['ends_at']) : null;
+            if (array_key_exists('registration_deadline', $in)) {
+                $d['registration_deadline'] = $in['registration_deadline'] ? to_mysql_utc($in['registration_deadline']) : null;
+            }
             unset($d['id']);
             if (empty($d)) respond_error('Nothing to update');
 
