@@ -29,7 +29,6 @@ export default async function TicketPage({
 
   return (
     <>
-      <SiteHeader />
       <main className="mx-auto max-w-lg px-4 py-10">
         {justPaid && (
           <div className="mb-6 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">

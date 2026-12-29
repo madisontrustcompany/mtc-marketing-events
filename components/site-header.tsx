@@ -11,10 +11,10 @@ export function SiteHeader() {
           </span>
         </Link>
         <nav className="flex items-center gap-4 text-sm">
-          <Link href="/" className="hover:text-[#16c1f3]">
+          <Link href="/" className="hidden hover:text-[#16c1f3] sm:inline">
             Events
           </Link>
-          <Link href="/admin" className="hidden hover:text-[#16c1f3] sm:inline">
+          <Link href="/admin" className="hover:text-[#16c1f3]">
             Admin
           </Link>
         </nav>
