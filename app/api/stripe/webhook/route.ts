@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
                   ticketUrl,
                   qrImageUrl,
                 }),
-                triggerTag: `event-${ev.slug}`,
+                triggerTag: env.acTriggerTag,
               });
             } catch (err) {
               console.error("ActiveCampaign sync failed (paid):", err);

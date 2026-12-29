@@ -45,6 +45,15 @@ export const env = {
   get activeCampaignApiKey() {
     return optional("ACTIVECAMPAIGN_API_KEY");
   },
+  /**
+   * Single ActiveCampaign tag applied to EVERY event registrant. One AC
+   * automation triggers on this tag for all events; the event-specific details
+   * (name, date, location, ticket URL, QR URL) come through custom fields.
+   * Defaults to "event-ticket" when unset.
+   */
+  get acTriggerTag() {
+    return optional("AC_TRIGGER_TAG", "event-ticket").trim() || "event-ticket";
+  },
   /** Barney ingest endpoint + key (reuse the same pattern as the LP project). */
   get barneyWebhookUrl() {
     return optional("BARNEY_WEBHOOK_URL");

@@ -208,7 +208,7 @@ export async function POST(req: NextRequest) {
             ticketUrl: buildTicketUrl(finalToken),
             qrImageUrl: `${siteUrl}/api/qr/${finalToken}?format=png`,
           }),
-          triggerTag: `event-${event.slug}`,
+          triggerTag: env.acTriggerTag,
         });
       } catch (err) {
         console.error("ActiveCampaign sync failed:", err);
