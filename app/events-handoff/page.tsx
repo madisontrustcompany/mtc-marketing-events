@@ -93,7 +93,7 @@ export default function EventsHandoffPage() {
         </p>
         {failed && (
           <Link
-            href="/"
+            href="https://www.madisontrust.com/events/"
             className="mt-5 inline-block rounded-lg bg-[#112f49] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0c2237]"
           >
             Back to events

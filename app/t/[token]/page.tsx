@@ -81,7 +81,7 @@ export default async function TicketPage({
             ) : null}
 
             <div className="mt-6 text-center">
-              <Link href="/" className="text-sm font-medium text-[#112f49] hover:underline">
+              <Link href="https://www.madisontrust.com/events/" className="text-sm font-medium text-[#112f49] hover:underline">
                 ← Back to events
               </Link>
             </div>
