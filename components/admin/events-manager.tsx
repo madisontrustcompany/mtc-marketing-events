@@ -11,7 +11,6 @@ interface Props {
 
 const EMPTY_FORM = {
   slug: "",
-  event_type: "hosted" as EventRecord["event_type"],
   title: "",
   subtitle: "",
   description: "",
@@ -67,7 +66,6 @@ function toIsoUtc(local: string): string | null {
 function fromEvent(ev: EventRecord): FormState {
   return {
     slug: ev.slug,
-    event_type: ev.event_type,
     title: ev.title,
     subtitle: ev.subtitle ?? "",
     description: ev.description ?? "",
@@ -108,7 +106,6 @@ function toPayload(form: FormState) {
     .filter(Boolean);
   return {
     slug: form.slug.trim(),
-    event_type: form.event_type,
     title: form.title.trim(),
     subtitle: form.subtitle.trim() || null,
     description: form.description.trim() || null,
@@ -226,16 +223,6 @@ export function EventsManager({ initialEvents }: Props) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Event type *">
-            <select
-              className={input}
-              value={form.event_type}
-              onChange={(e) => setForm({ ...form, event_type: e.target.value as FormState["event_type"] })}
-            >
-              <option value="hosted">Hosted — MTC networking event (registrable)</option>
-              <option value="attending">Attending — conference we&apos;ll be at (informational)</option>
-            </select>
-          </Field>
           <Field label="Title *">
             <input className={input} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           </Field>
@@ -271,7 +258,7 @@ export function EventsManager({ initialEvents }: Props) {
             </select>
           </Field>
 
-          {/* Conference / attending details */}
+          {/* Conference details */}
           <Field label="Event website (conference)">
             <input className={input} value={form.event_website} onChange={(e) => setForm({ ...form, event_website: e.target.value })} />
           </Field>
@@ -296,21 +283,54 @@ export function EventsManager({ initialEvents }: Props) {
               </label>
             </div>
           </Field>
-          <Field label="Check-in PIN (shared team PIN)">
-            <input className={input} value={form.checkin_pin} onChange={(e) => setForm({ ...form, checkin_pin: e.target.value })} />
-          </Field>
         </div>
 
-        {form.event_type === "hosted" && (
-          <>
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {/* Networking event — the thing people register for. */}
+        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#112f49]">
+            <input
+              type="checkbox"
+              checked={form.networking_event_enabled}
+              onChange={(e) => setForm({ ...form, networking_event_enabled: e.target.checked })}
+            />
+            This event has a Madison Trust networking event (registrable)
+          </label>
+          <p className="mt-1 text-xs text-slate-500">
+            Leave unchecked for conferences we only attend — they&apos;ll just show on the public
+            events list (no registration, tickets, or check-in).
+          </p>
+
+          {form.networking_event_enabled && (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <Field label="Networking event name">
+                <input className={input} value={form.networking_event_name} onChange={(e) => setForm({ ...form, networking_event_name: e.target.value })} />
+              </Field>
+              <Field label="Networking event description" wide>
+                <textarea className={input} rows={2} value={form.networking_event_description} onChange={(e) => setForm({ ...form, networking_event_description: e.target.value })} />
+              </Field>
+              <Field label="Networking event date">
+                <input type="date" className={input} value={form.networking_event_date} onChange={(e) => setForm({ ...form, networking_event_date: e.target.value })} />
+              </Field>
+              <Field label="Networking event start time">
+                <input type="time" className={input} value={form.networking_event_start_time} onChange={(e) => setForm({ ...form, networking_event_start_time: e.target.value })} />
+              </Field>
+              <Field label="Networking event end time">
+                <input type="time" className={input} value={form.networking_event_end_time} onChange={(e) => setForm({ ...form, networking_event_end_time: e.target.value })} />
+              </Field>
+              <Field label="Networking event timezone">
+                <input className={input} value={form.networking_event_timezone} onChange={(e) => setForm({ ...form, networking_event_timezone: e.target.value })} />
+              </Field>
+              <Field label="Networking event venue address" wide>
+                <input className={input} value={form.networking_event_venue_address} onChange={(e) => setForm({ ...form, networking_event_venue_address: e.target.value })} />
+              </Field>
+
               <Field label="Capacity (blank = unlimited)">
                 <input type="number" min={0} className={input} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
               </Field>
               <Field label="Paid event?">
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={form.is_paid} onChange={(e) => setForm({ ...form, is_paid: e.target.checked })} />
-                  This event requires payment
+                  This networking event requires payment
                 </label>
               </Field>
               {form.is_paid && (
@@ -327,47 +347,12 @@ export function EventsManager({ initialEvents }: Props) {
               <Field label="Registration deadline (UTC)">
                 <input type="datetime-local" className={input} value={form.registration_deadline} onChange={(e) => setForm({ ...form, registration_deadline: e.target.value })} />
               </Field>
-              <Field label="Networking event details">
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={form.networking_event_enabled} onChange={(e) => setForm({ ...form, networking_event_enabled: e.target.checked })} />
-                  Show networking-event details
-                </label>
+              <Field label="Check-in PIN (shared team PIN)">
+                <input className={input} value={form.checkin_pin} onChange={(e) => setForm({ ...form, checkin_pin: e.target.value })} />
               </Field>
             </div>
-
-            {form.networking_event_enabled && (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field label="Networking event name">
-                  <input className={input} value={form.networking_event_name} onChange={(e) => setForm({ ...form, networking_event_name: e.target.value })} />
-                </Field>
-                <Field label="Networking event description" wide>
-                  <textarea className={input} rows={2} value={form.networking_event_description} onChange={(e) => setForm({ ...form, networking_event_description: e.target.value })} />
-                </Field>
-                <Field label="Networking event date">
-                  <input type="date" className={input} value={form.networking_event_date} onChange={(e) => setForm({ ...form, networking_event_date: e.target.value })} />
-                </Field>
-                <Field label="Networking event start time">
-                  <input type="time" className={input} value={form.networking_event_start_time} onChange={(e) => setForm({ ...form, networking_event_start_time: e.target.value })} />
-                </Field>
-                <Field label="Networking event end time">
-                  <input type="time" className={input} value={form.networking_event_end_time} onChange={(e) => setForm({ ...form, networking_event_end_time: e.target.value })} />
-                </Field>
-                <Field label="Networking event timezone">
-                  <input className={input} value={form.networking_event_timezone} onChange={(e) => setForm({ ...form, networking_event_timezone: e.target.value })} />
-                </Field>
-                <Field label="Networking event venue address" wide>
-                  <input className={input} value={form.networking_event_venue_address} onChange={(e) => setForm({ ...form, networking_event_venue_address: e.target.value })} />
-                </Field>
-              </div>
-            )}
-          </>
-        )}
-
-        {form.event_type === "attending" && (
-          <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-            Attending events are informational only — no registration, tickets, or check-in. They appear on the public events list.
-          </p>
-        )}
+          )}
+        </div>
 
         {error && <p className="mt-4 text-sm text-rose-600">{error}</p>}
 
@@ -423,22 +408,23 @@ export function EventsManager({ initialEvents }: Props) {
                 </span>
                 <span
                   className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    ev.event_type === "attending"
-                      ? "bg-indigo-100 text-indigo-800"
-                      : "bg-[#e1f8ff] text-[#112f49]"
+                    ev.networking_event_enabled === 1
+                      ? "bg-[#e1f8ff] text-[#112f49]"
+                      : "bg-indigo-100 text-indigo-800"
                   }`}
                 >
-                  {ev.event_type === "attending" ? "Attending" : "Hosted"}
+                  {ev.networking_event_enabled === 1 ? "Networking event" : "Attending only"}
                 </span>
-                {ev.is_paid ? (
-                  <span className="rounded-full bg-[#e1f8ff] px-2 py-0.5 text-xs font-semibold text-[#112f49]">
-                    {formatMoney(ev.price_cents, ev.currency)}
-                  </span>
-                ) : (
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                    Free
-                  </span>
-                )}
+                {ev.networking_event_enabled === 1 &&
+                  (ev.is_paid ? (
+                    <span className="rounded-full bg-[#e1f8ff] px-2 py-0.5 text-xs font-semibold text-[#112f49]">
+                      {formatMoney(ev.price_cents, ev.currency)}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                      Free
+                    </span>
+                  ))}
               </div>
               <p className="font-bold text-[#112f49]">{ev.title}</p>
               <p className="text-sm text-slate-500">

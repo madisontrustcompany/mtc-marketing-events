@@ -4,16 +4,13 @@
 export type EventStatus = "draft" | "published" | "cancelled";
 
 /**
- * Hosted = a Madison Trust networking event (registrable: QR, check-in).
- * Attending = an external conference/trade show we'll be at (informational).
+ * An event row is a CONFERENCE / trade show we'll be at (shown on the public
+ * events list). A conference is registrable only when it has a networking
+ * event attached (`networking_event_enabled = 1`).
  */
-export type EventType = "hosted" | "attending";
-
-/** An event as returned by the PHP API (GET /events.php). */
 export interface EventRecord {
   id: number;
   slug: string;
-  event_type: EventType;
   title: string;
   subtitle: string | null;
   description: string | null;
@@ -54,7 +51,7 @@ export type PublicEvent = Omit<EventRecord, "checkin_pin" | "created_at" | "upda
   registered_count?: number;
   spots_remaining?: number | null;
   is_sold_out?: boolean;
-  /** True when registration is currently open (hosted + enabled + published + deadline not passed). */
+  /** True when registration is currently open (networking event enabled + enabled + published + deadline not passed). */
   registration_open?: boolean;
 };
 

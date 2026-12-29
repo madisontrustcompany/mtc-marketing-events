@@ -23,9 +23,11 @@ export default async function EventDetailPage({
 
   const past = isEventPast(event.starts_at);
   const soldOut = event.is_sold_out;
-  const isAttending = event.event_type === "attending";
-  // Registration is only possible for hosted events that are currently open.
-  const canRegister = !isAttending && event.registration_open !== false;
+  // An event is registrable only when it has a networking event attached.
+  const registrable = event.networking_event_enabled === 1;
+  // Registration is open only if the networking event is registrable AND open
+  // (enabled, published, deadline not passed).
+  const canRegister = registrable && event.registration_open !== false;
 
   return (
     <>
@@ -38,7 +40,7 @@ export default async function EventDetailPage({
         <div className="mt-4 grid gap-8 lg:grid-cols-5">
           <div className="lg:col-span-3">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              {isAttending ? (
+              {!registrable ? (
                 <span className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-800">
                   We&apos;ll be there
                 </span>
@@ -49,6 +51,11 @@ export default async function EventDetailPage({
               ) : (
                 <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800">
                   Complimentary
+                </span>
+              )}
+              {registrable && (
+                <span className="rounded-full bg-[#e1f8ff] px-3 py-1 text-sm font-semibold text-[#112f49]">
+                  Networking event
                 </span>
               )}
               {past && (
@@ -144,10 +151,10 @@ export default async function EventDetailPage({
 
           <div className="lg:col-span-2">
             <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              {isAttending ? (
+              {!registrable ? (
                 <>
                   <p className="text-sm text-slate-600">
-                    We&apos;re attending this event — there&apos;s nothing to register for here. Come
+                    We&apos;ll be at this event — there&apos;s nothing to register for here. Come
                     say hello, or{" "}
                     <Link href="/" className="font-medium text-[#16c1f3] hover:underline">
                       see our other events

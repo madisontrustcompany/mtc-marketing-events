@@ -107,8 +107,8 @@ export async function POST(req: NextRequest) {
     return withCors(NextResponse.json({ ok: false, error: "Event not found" }, { status: 404 }), req);
   }
 
-  // Only hosted events are registrable.
-  if (event.event_type === "attending") {
+  // Only events with a networking event attached are registrable.
+  if (event.networking_event_enabled === 0) {
     return withCors(
       NextResponse.json(
         { ok: false, error: "Registration is not available for this event." },

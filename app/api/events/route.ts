@@ -8,15 +8,15 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/events
  *
- * Public, unauthenticated feed of published events of BOTH types (hosted
- * networking events + external "attending" conferences). Used by the
- * WordPress events page (madisontrust.com/events) to render the upcoming list
- * instead of the old Google Sheet.
+ * Public, unauthenticated feed of published events (conferences we'll be at).
+ * Each event is registrable only if `registration_open` is true (i.e. it has a
+ * networking event attached). Used by the WordPress events page
+ * (madisontrust.com/events) to render the upcoming list.
  *
  * Query params:
- *   ?type=hosted|attending   filter to one type
- *   ?upcoming=1              only events whose starts_at is in the future (default: all published)
- *   ?featured=1              only featured events
+ *   ?upcoming=1      only events whose starts_at is in the future (default: all published)
+ *   ?featured=1      only featured events
+ *   ?registrable=1   only events with registration_open (have a networking event)
  *
  * We return a slim, public-safe shape — never checkin_pin or registration
  * internals (no emails/phones; only counts + open flags).
@@ -24,7 +24,6 @@ export const dynamic = "force-dynamic";
 type SlimEvent = {
   id: number;
   slug: string;
-  event_type: PublicEvent["event_type"];
   title: string;
   subtitle: string | null;
   description: string | null;
@@ -57,11 +56,9 @@ type SlimEvent = {
 };
 
 function slim(ev: PublicEvent, siteUrl: string): SlimEvent {
-  const url = ev.event_type === "hosted" ? `${siteUrl}/events/${ev.slug}` : "";
   return {
     id: ev.id,
     slug: ev.slug,
-    event_type: ev.event_type,
     title: ev.title,
     subtitle: ev.subtitle,
     description: ev.description,
@@ -90,24 +87,24 @@ function slim(ev: PublicEvent, siteUrl: string): SlimEvent {
     capacity: ev.capacity,
     registered_count: ev.registered_count ?? 0,
     registration_open: Boolean(ev.registration_open),
-    url,
+    url: `${siteUrl}/events/${ev.slug}`,
   };
 }
 
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
-  const typeFilter = params.get("type");
   const upcomingOnly = params.get("upcoming") === "1";
   const featuredOnly = params.get("featured") === "1";
+  const registrableOnly = params.get("registrable") === "1";
 
   try {
     let events = await listPublicEvents();
 
-    if (typeFilter === "hosted" || typeFilter === "attending") {
-      events = events.filter((e) => e.event_type === typeFilter);
-    }
     if (featuredOnly) {
       events = events.filter((e) => e.is_featured === 1);
+    }
+    if (registrableOnly) {
+      events = events.filter((e) => Boolean(e.registration_open));
     }
     if (upcomingOnly) {
       const now = Date.now();

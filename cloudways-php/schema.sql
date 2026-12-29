@@ -6,7 +6,6 @@
 CREATE TABLE IF NOT EXISTS `events` (
   `id`               INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `slug`             VARCHAR(190) NOT NULL,
-  `event_type`       ENUM('hosted','attending') NOT NULL DEFAULT 'hosted',
   `title`            VARCHAR(255) NOT NULL,
   `subtitle`         VARCHAR(255) DEFAULT NULL,
   `description`      TEXT DEFAULT NULL,
@@ -43,7 +42,7 @@ CREATE TABLE IF NOT EXISTS `events` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `events_slug_unique` (`slug`),
   KEY `events_status_starts_idx` (`status`, `starts_at`),
-  KEY `events_type_status_starts_idx` (`event_type`, `status`, `starts_at`)
+  KEY `events_networking_status_starts_idx` (`networking_event_enabled`, `status`, `starts_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `registrations` (

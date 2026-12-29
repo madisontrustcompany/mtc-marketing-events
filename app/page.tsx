@@ -46,7 +46,7 @@ export default async function HomePage() {
           {events.map((ev) => {
             const past = isEventPast(ev.starts_at);
             const soldOut = ev.is_sold_out;
-            const isAttending = ev.event_type === "attending";
+            const registrable = ev.networking_event_enabled === 1;
             return (
               <article
                 key={ev.id}
@@ -55,17 +55,24 @@ export default async function HomePage() {
                 <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <div className="mb-1 flex flex-wrap items-center gap-2">
-                      {isAttending ? (
+                      {registrable ? (
+                        ev.is_paid ? (
+                          <span className="rounded-full bg-[#e1f8ff] px-2.5 py-0.5 text-xs font-semibold text-[#112f49]">
+                            {formatMoney(ev.price_cents, ev.currency)}
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                            Complimentary
+                          </span>
+                        )
+                      ) : (
                         <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
                           We&apos;ll be there
                         </span>
-                      ) : ev.is_paid ? (
+                      )}
+                      {registrable && ev.networking_event_enabled === 1 && (
                         <span className="rounded-full bg-[#e1f8ff] px-2.5 py-0.5 text-xs font-semibold text-[#112f49]">
-                          {formatMoney(ev.price_cents, ev.currency)}
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                          Complimentary
+                          Networking event
                         </span>
                       )}
                       {past && (
@@ -73,7 +80,7 @@ export default async function HomePage() {
                           Past
                         </span>
                       )}
-                      {soldOut && !past && !isAttending && (
+                      {soldOut && !past && registrable && (
                         <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-700">
                           Sold out
                         </span>
@@ -91,7 +98,7 @@ export default async function HomePage() {
                       href={`/events/${ev.slug}`}
                       className="inline-flex items-center justify-center rounded-lg bg-[#16c1f3] px-5 py-2.5 font-semibold text-[#112f49] transition hover:bg-[#0fb0e0]"
                     >
-                      {isAttending ? "View details" : "View & register"}
+                      {registrable ? "View & register" : "View details"}
                     </Link>
                   </div>
                 </div>

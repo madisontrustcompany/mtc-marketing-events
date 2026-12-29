@@ -4,8 +4,9 @@
  *
  * Actions (query string `action=`):
  *   list          -> all events (admin)
- *   public_list   -> published events of BOTH types (hosted + attending), with
- *                    registration counts and computed registration_open
+ *   public_list   -> published events (conferences), with registration counts
+ *                    and computed registration_open (true only when the event
+ *                    has a networking event enabled)
  *   get           -> single event by id (admin, includes checkin_pin)
  *   get_public    -> single public event by slug (+ counts)
  *   create        -> create an event
@@ -27,7 +28,6 @@ function shape_event(array $row, bool $includePin): array {
     $out = [
         'id'               => (int) $row['id'],
         'slug'             => $row['slug'],
-        'event_type'       => $row['event_type'] ?? 'hosted',
         'title'            => $row['title'],
         'subtitle'         => $row['subtitle'],
         'description'      => $row['description'],
@@ -69,11 +69,13 @@ function shape_event(array $row, bool $includePin): array {
         $out['spots_remaining'] = max(0, (int) $row['capacity'] - (int) $row['registered_count']);
         $out['is_sold_out']     = (int) $row['registered_count'] >= (int) $row['capacity'];
     }
-    // Whether registration is currently open: hosted, enabled, published,
-    // deadline not passed. (Capacity/sold-out is reported separately.)
+    // Whether registration is currently open: the conference has a networking
+    // event enabled, registration is enabled, it is published, and the
+    // deadline (if any) has not passed. (Capacity/sold-out is reported
+    // separately via is_sold_out.)
     $deadline_ok = empty($row['registration_deadline']) || strtotime($row['registration_deadline'] . ' UTC') > time();
     $out['registration_open'] = (
-        ($row['event_type'] ?? 'hosted') === 'hosted'
+        (int) ($row['networking_event_enabled'] ?? 0) === 1
         && (int) ($row['registration_enabled'] ?? 1) === 1
         && ($row['status'] ?? '') === 'published'
         && $deadline_ok
@@ -84,7 +86,7 @@ function shape_event(array $row, bool $includePin): array {
 /** Fields an admin may set/update. */
 function event_fields_from_request(array $in): array {
     $fields = [
-        'slug', 'event_type', 'title', 'subtitle', 'description',
+        'slug', 'title', 'subtitle', 'description',
         'event_website', 'city', 'state', 'tags', 'is_featured', 'event_confirmed',
         'networking_event_enabled', 'networking_event_name', 'networking_event_description',
         'networking_event_date', 'networking_event_start_time', 'networking_event_end_time',
@@ -170,9 +172,6 @@ try {
             if (empty($d['slug']) || empty($d['title']) || empty($in['starts_at'])) {
                 respond_error('slug, title and starts_at are required');
             }
-            if (isset($d['event_type']) && !in_array($d['event_type'], ['hosted', 'attending'], true)) {
-                respond_error('event_type must be hosted or attending');
-            }
             $d['starts_at'] = to_mysql_utc($in['starts_at']);
             if (!empty($in['ends_at'])) $d['ends_at'] = to_mysql_utc($in['ends_at']);
             if (isset($in['ends_at']) && $in['ends_at'] === null) $d['ends_at'] = null;
@@ -200,9 +199,6 @@ try {
             $id = (int) ($in['id'] ?? 0);
             if ($id <= 0) respond_error('Missing id');
             $d = event_fields_from_request($in);
-            if (isset($d['event_type']) && !in_array($d['event_type'], ['hosted', 'attending'], true)) {
-                respond_error('event_type must be hosted or attending');
-            }
             if (array_key_exists('starts_at', $in)) $d['starts_at'] = to_mysql_utc($in['starts_at']);
             if (array_key_exists('ends_at', $in)) $d['ends_at'] = $in['ends_at'] ? to_mysql_utc($in['ends_at']) : null;
             if (array_key_exists('registration_deadline', $in)) {
