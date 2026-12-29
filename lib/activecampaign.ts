@@ -93,14 +93,17 @@ export async function syncEventRegistrant(input: ACSyncInput): Promise<string> {
 
   const contactId = await upsertContact(input.contact);
 
-  const fields = Object.entries(input.fieldValues)
-    .filter(([, v]) => v !== undefined && v !== null)
-    .map(([field, value]) => ({ contact: contactId, field, value }));
-
-  if (fields.length > 0) {
+  // AC's documented endpoint sets ONE field value per request:
+  //   POST /api/3/fieldValues  { fieldValue: { contact, field, value } }
+  // (`field` is the numeric field id.) The bulk array form is unreliable, so
+  // we POST each field individually.
+  const entries = Object.entries(input.fieldValues).filter(
+    ([, v]) => v !== undefined && v !== null && v !== "",
+  );
+  for (const [field, value] of entries) {
     await acFetch("api/3/fieldValues", {
       method: "POST",
-      body: { fieldValues: fields },
+      body: { fieldValue: { contact: contactId, field, value } },
     });
   }
 
